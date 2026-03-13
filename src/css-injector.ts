@@ -47,11 +47,6 @@ page {
   margin-bottom: 20px !important;
 }
 
-/* Target the actual Tiptap-rendered page elements */
-div.react-renderer.node-page {
-  height: 1000px;
-}
-
 /* Additional spacing control for page content */
 .PageContent {
   line-height: 1.6;

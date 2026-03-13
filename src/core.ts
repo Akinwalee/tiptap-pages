@@ -8,7 +8,18 @@ import { type PageOptions } from './types';
 
 import { getId } from './utils/node';
 
- 
+
+/**
+ * Get the correct window's getComputedStyle for an element.
+ * Elements inside the hidden measurement iframe need to use the iframe's
+ * window context, not the main document's window.
+ */
+function getComputedStyleSafe(dom: Element): CSSStyleDeclaration {
+  const win = dom.ownerDocument.defaultView || window;
+  return win.getComputedStyle(dom);
+}
+
+
 export const getBodyHeight = (options: PageOptions): number => {
   const { pageLayout, pageNumber } = options;
   
@@ -69,21 +80,22 @@ export function getHTMLFromFragment(
 
 
 export function getFlag(cnode: Node, schema: Schema): boolean | null {
-   
-  const paragraphDOM = document.querySelector("[data-id='" + cnode.attrs.id + "']") || 
+
+  const paragraphDOM = document.querySelector("[data-id='" + cnode.attrs.id + "']") ||
     iframeDoc?.querySelector("[data-id='" + cnode.attrs.id + "']");
-    
+
   if (!paragraphDOM) return null;
-  
-  const width = paragraphDOM.getBoundingClientRect().width;
+
+  // Use offsetWidth — not affected by CSS transforms (scale)
+  const width = (paragraphDOM as HTMLElement).offsetWidth;
   const html = generateHTML(getJsonFromDoc(cnode), schema);
   const { width: wordWidth } = computedWidth(html, false);
-  
+
 
   if (width >= wordWidth) {
     return false;
   }
-  
+
   let strLength = 0;
   cnode.descendants((node: Node) => {
 
@@ -109,8 +121,8 @@ export function getFlag(cnode: Node, schema: Schema): boolean | null {
       }
     }
   });
-  
-  const fontSize = parseFloat(window.getComputedStyle(paragraphDOM).getPropertyValue('font-size'));
+
+  const fontSize = parseFloat(getComputedStyleSafe(paragraphDOM).getPropertyValue('font-size'));
   return Math.abs(strLength - width) < fontSize;
 }
 
@@ -407,22 +419,25 @@ const valueCache = new Map<string, number>();
 
 export function computedHeight(html: string, id: string): number {
   const computeddiv = iframeDoc?.getElementById('computeddiv');
-  
-   
-  // @ts-ignore
+
   if (computeddiv) {
     computeddiv.innerHTML = html;
-    const htmldiv = iframeDoc?.querySelector("[data-id='" + id + "']");
-    
+    const htmldiv = iframeDoc?.querySelector("[data-id='" + id + "']") as HTMLElement | null;
+
     if (!htmldiv) return 0;
-    
-    const computedStyle = window.getComputedStyle(htmldiv);
-    const height = htmldiv.getBoundingClientRect().height + parseFloat(computedStyle.marginTop);
+
+    // Use the iframe's window for getComputedStyle since the element lives in the iframe
+    const computedStyle = getComputedStyleSafe(htmldiv);
+    // Use offsetHeight (includes content + padding + border, unaffected by CSS transforms)
+    // and add both top and bottom margins
+    const height = htmldiv.offsetHeight
+      + parseFloat(computedStyle.marginTop)
+      + parseFloat(computedStyle.marginBottom);
     computeddiv.innerHTML = '&nbsp;';
-    
+
     return height;
   }
-  
+
   return 0;
 }
 
@@ -431,53 +446,51 @@ export function computedWidth(html: string, cache = true): { height: number; wid
   if (dimensionCache.has(html)) {
     return dimensionCache.get(html) as { height: number; width: number };
   }
-  
+
   const computedspan = iframeDoc?.getElementById('computedspan');
-  
+
   if (html === ' ') {
     html = '&nbsp;';
   }
-  
+
   if (computedspan) {
     computedspan.innerHTML = html;
-    const computedStyle = window.getComputedStyle(computedspan);
-    const width = computedspan.getBoundingClientRect().width;
-    const height = computedspan.getBoundingClientRect().height + 
-      parseFloat(computedStyle.marginTop) + 
+    // Use the iframe's window for getComputedStyle since element is in the iframe
+    const computedStyle = getComputedStyleSafe(computedspan);
+    // Use offsetWidth/offsetHeight — not affected by CSS transforms
+    const width = computedspan.offsetWidth;
+    const height = computedspan.offsetHeight +
+      parseFloat(computedStyle.marginTop) +
       parseFloat(computedStyle.marginBottom);
-    
+
     if (cache) {
       dimensionCache.set(html, { height, width });
     }
-    
+
     computedspan.innerHTML = '&nbsp;';
     return { height, width };
   }
-  
+
   return { height: 0, width: 0 };
 }
 
 
 export function getContentSpacing(dom: HTMLElement): number {
   const content = dom.querySelector('.content');
-  
+
   if (dom && content) {
-     
-    // @ts-ignore
-    const contentStyle = window.getComputedStyle(content);
+    const contentStyle = getComputedStyleSafe(content);
     const paddingTop = contentStyle.getPropertyValue('padding-top');
     const paddingBottom = contentStyle.getPropertyValue('padding-bottom');
     const marginTop = contentStyle.getPropertyValue('margin-top');
     const marginBottom = contentStyle.getPropertyValue('margin-bottom');
-    
+
     const padding = parseFloat(paddingTop) + parseFloat(paddingBottom);
     const margin = parseFloat(marginTop) + parseFloat(marginBottom);
-    
-     
-    // @ts-ignore
-    return padding + margin + (dom.offsetHeight - content.offsetHeight);
+
+    return padding + margin + (dom.offsetHeight - (content as HTMLElement).offsetHeight);
   }
-  
+
   return 0;
 }
 
@@ -487,17 +500,15 @@ export function getContentSpacing(dom: HTMLElement): number {
  * @returns Total spacing in pixels
  */
 export function getSpacing(dom: HTMLElement): number {
-   
-  // @ts-ignore
-  const contentStyle = window.getComputedStyle(dom);
+  const contentStyle = getComputedStyleSafe(dom);
   const paddingTop = contentStyle.getPropertyValue('padding-top');
   const paddingBottom = contentStyle.getPropertyValue('padding-bottom');
   const marginTop = contentStyle.getPropertyValue('margin-top');
   const marginBottom = contentStyle.getPropertyValue('margin-bottom');
-  
+
   const padding = parseFloat(paddingTop) + parseFloat(paddingBottom);
   const margin = parseFloat(marginTop) + parseFloat(marginBottom);
-  
+
   return padding + margin;
 }
 
@@ -526,49 +537,53 @@ export function getDefault(): number {
  * @returns Total spacing including borders in pixels
  */
 export function getDomPaddingAndMargin(dom: HTMLElement): number {
-  const contentStyle = window.getComputedStyle(dom) || 
-    iframeComputed?.contentWindow?.getComputedStyle(dom);
-    
+  const contentStyle = getComputedStyleSafe(dom);
+
   const paddingTop = contentStyle.getPropertyValue('padding-top');
   const paddingBottom = contentStyle.getPropertyValue('padding-bottom');
   const marginTop = contentStyle.getPropertyValue('margin-top');
   const marginBottom = contentStyle.getPropertyValue('margin-bottom');
-  
+
   const padding = parseFloat(paddingTop) + parseFloat(paddingBottom);
   const margin = parseFloat(marginTop) + parseFloat(marginBottom);
-  const border = parseFloat(contentStyle.borderWidth);
-  
+  const border = parseFloat(contentStyle.borderWidth) || 0;
+
   return padding + margin + border;
 }
 
 /**
- * Get the total height of a DOM element including margins and padding
+ * Get the total height of a DOM element including margins.
+ *
+ * Note: offsetHeight already includes content height + padding + border.
+ * We only need to add margins on top of that. Margin collapsing is handled
+ * by taking the max of this element's marginBottom and the next sibling's marginTop.
+ *
  * @param dom - The DOM element to measure
  * @returns Total height in pixels
  */
 export function getDomHeight(dom: HTMLElement): number {
-  const contentStyle = window.getComputedStyle(dom) || 
-    iframeComputed?.contentWindow?.getComputedStyle(dom);
-    
+  const contentStyle = getComputedStyleSafe(dom);
+
   const nextSiblingStyle = dom.nextElementSibling
-    ? window.getComputedStyle(dom.nextElementSibling) || 
-      iframeComputed?.contentWindow?.getComputedStyle(dom.nextElementSibling)
+    ? getComputedStyleSafe(dom.nextElementSibling as HTMLElement)
     : null;
-    
-  const paddingTop = contentStyle.getPropertyValue('padding-top');
-  const paddingBottom = contentStyle.getPropertyValue('padding-bottom');
-  const marginTop = contentStyle.getPropertyValue('margin-top');
+
+  const marginTop = parseFloat(contentStyle.getPropertyValue('margin-top'));
   const isFirstChild = dom.parentElement?.firstElementChild === dom;
+
+  // Handle CSS margin collapsing: take the max of this element's bottom margin
+  // and the next sibling's top margin (they collapse into the larger one)
   const marginBottom = Math.max(
     parseFloat(contentStyle.getPropertyValue('margin-bottom')),
     parseFloat(nextSiblingStyle?.getPropertyValue('margin-top') ?? '0')
   );
-  
-  const padding = parseFloat(paddingTop) + parseFloat(paddingBottom);
+
   const isListItem = dom.tagName === 'LI';
-  const margin = isFirstChild || isListItem ? parseFloat(marginTop) + marginBottom : marginBottom;
-  
-  return padding + margin + dom.offsetHeight + parseFloat(contentStyle.borderWidth);
+  // Only include marginTop for first children and list items (margin collapse with parent)
+  const margin = isFirstChild || isListItem ? marginTop + marginBottom : marginBottom;
+
+  // offsetHeight already includes: content height + padding + border
+  return margin + dom.offsetHeight;
 }
 
 

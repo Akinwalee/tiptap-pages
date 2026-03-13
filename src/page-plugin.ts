@@ -6,7 +6,7 @@ import { findParentNode } from '@tiptap/core';
 import { type PageOptions, PageState } from './types';
 import { findParentDomRefOfType, getId } from './utils/node';
 
-import { getBodyHeight, removeAbsentHtmlH } from './core';
+import { getBodyHeight, getDomHeight, removeAbsentHtmlH } from './core';
 import { PageComputedContext, defaultNodesComputed } from './computed';
 import { Fragment, type Node, Slice } from '@tiptap/pm/model';
 import { PAGE } from './node-names';
@@ -21,8 +21,22 @@ class PageDetector {
   }
 
 
-  isOverflown(pageBody: Element) {
-    return pageBody.scrollHeight > getBodyHeight(this.#bodyOption);
+  /**
+   * Detect if the page body content overflows the available page height.
+   *
+   * Uses child-height summation via getDomHeight() instead of scrollHeight
+   * because: (1) scrollHeight is a rounded integer while getBodyHeight() returns
+   * a float, causing false negatives; (2) overflow:hidden on .PageContent makes
+   * scrollHeight unreliable; (3) getDomHeight() uses offsetHeight which is
+   * unaffected by CSS transforms (scale).
+   */
+  isOverflown(pageBody: Element): boolean {
+    let totalHeight = 0;
+    for (const child of Array.from(pageBody.children)) {
+      totalHeight += getDomHeight(child as HTMLElement);
+    }
+    const TOLERANCE = 1; // 1px tolerance to avoid float rounding false positives
+    return totalHeight > Math.floor(getBodyHeight(this.#bodyOption)) + TOLERANCE;
   }
   update(view: EditorView, prevState: EditorState) {
     if (composition) return;
