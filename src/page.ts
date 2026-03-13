@@ -112,6 +112,15 @@ export const Page = Node.create<PageOptions>({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(PageComponent);
+    return ReactNodeViewRenderer(PageComponent, {
+      // Rerender when page attributes change (e.g., pageNumber updates from pagination)
+      update({ oldNode, newNode }) {
+        // Always update if node type or attributes changed
+        if (oldNode.type !== newNode.type) return false;
+        if (oldNode.attrs.pageNumber !== newNode.attrs.pageNumber) return true;
+        if (oldNode.attrs.id !== newNode.attrs.id) return true;
+        return true;
+      },
+    });
   },
 });

@@ -18,7 +18,16 @@ import {
   TRANSIENT_TEXT,
 } from './node-names';
 import UniqueID from '@tiptap/extension-unique-id';
-import { isChangeOrigin } from '@tiptap/extension-collaboration';
+
+// Optional collaboration support — only filter collab transactions if the package is available
+let isChangeOrigin: ((transaction: unknown) => boolean) | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const collab = require('@tiptap/extension-collaboration');
+  isChangeOrigin = collab.isChangeOrigin;
+} catch {
+  // @tiptap/extension-collaboration is an optional peer dependency
+}
 
 
 declare module '@tiptap/core' {
@@ -183,7 +192,7 @@ export const PageExtension = Extension.create<PageOptions>({
       Page.configure(this.options),
       UniqueID.configure({
         types: SUPPORTED_NODE_TYPES,
-        filterTransaction: (transaction) => !isChangeOrigin(transaction),
+        filterTransaction: (transaction) => isChangeOrigin ? !isChangeOrigin(transaction) : true,
       }),
     ];
   },

@@ -44,18 +44,27 @@
     "url": "git+https://github.com/adalat-ai-tech/tiptap-pages.git"
   },
   "peerDependencies": {
-    "@tiptap/core": "^2.0.0",
-    "@tiptap/pm": "^2.0.0",
-    "@tiptap/react": "^2.0.0",
+    "@tiptap/core": "^3.0.0",
+    "@tiptap/pm": "^3.0.0",
+    "@tiptap/react": "^3.0.0",
+    "@tiptap/extension-collaboration": "^3.0.0",
     "react": "^18.0.0 || ^19.0.0",
     "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@tiptap/extension-collaboration": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^14.0.0",
     "@testing-library/user-event": "^14.0.0",
-    "@tiptap/extension-collaboration": "^2.0.0",
+    "@tiptap/core": "^3.0.0",
+    "@tiptap/pm": "^3.0.0",
+    "@tiptap/react": "^3.0.0",
+    "@tiptap/extension-collaboration": "^3.0.0",
     "@types/jest": "^29.0.0",
     "@types/react": "^18.0.0 || ^19.0.0",
     "@types/react-dom": "^18.0.0 || ^19.0.0",
@@ -72,6 +81,6 @@
     "mitt": "^3.0.0",
     "uuid": "^9.0.0",
     "zeed-dom": "^0.9.0",
-    "@tiptap/extension-unique-id": ">=2.0.0"
+    "@tiptap/extension-unique-id": "^3.0.0"
   }
 }
